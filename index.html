@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TypeFlow — Typing Speed Tester</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+  :root {
+    --bg: #0c0c0f;
+    --bg-elevated: #141419;
+    --bg-card: #1a1a22;
+    --fg: #e8e6e3;
+    --fg-muted: #6b6a74;
+    --accent: #e8a849;
+    --accent-glow: rgba(232, 168, 73, 0.15);
+    --accent-dim: #b8832e;
+    --correct: #5cdb7f;
+    --incorrect: #e85454;
+    --cursor-color: #e8a849;
+    --border: #2a2a35;
+    --radius: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    color: var(--fg);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Ambient background */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -30%;
+    left: -10%;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(232,168,73,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    animation: floatBlob 20s ease-in-out infinite;
+    z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -20%;
+    right: -10%;
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, rgba(232,168,73,0.04) 0%, transparent 70%);
+    pointer-events: none;
+    animation: floatBlob 25s ease-in-out infinite reverse;
+    z-index: 0;
+  }
+
+  @keyframes floatBlob {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(80px, 40px) scale(1.1); }
+    66% { transform: translate(-40px, 80px) scale(0.95); }
+  }
+
+  /* Grain overlay */
+  .grain {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .container {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 40px 24px 60px;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .logo-icon {
+    width: 38px;
+    height: 38px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: var(--bg);
+    animation: logoPulse 3s ease-in-out infinite;
+  }
+
+  @keyframes logoPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(232,168,73,0.3); }
+    50% { box-shadow: 0 0 20px 4px rgba(232,168,73,0.15); }
+  }
+
+  .logo-text {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--fg) 40%, var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  header p {
+    color: var(--fg-muted);
+    font-size: 15px;
+    font-weight: 300;
+  }
+
+  /* Settings bar */
+  .settings-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+
+  .settings-bar .label {
+    font-size: 13px;
+    color: var(--fg-muted);
+    margin-right: 4px;
+    font-weight: 400;
+  }
+
+  .mode-btn {
+    padding: 8px 18px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--fg-muted);
+    border-radius: 8px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.25s ease;
+  }
+
+  .mode-btn:hover {
+    border-color: var(--fg-muted);
+    color: var(--fg);
+  }
+
+  .mode-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    font-weight: 600;
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+
+  .stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 16px;
+    text-align: center;
+    transition: border-color 0.3s ease, transform 0.2s ease;
+  }
+
+  .stat-card:hover {
+    border-color: rgba(232,168,73,0.3);
+    transform: translateY(-2px);
+  }
+
+  .stat-card .stat-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--fg);
+    line-height: 1;
+    margin-bottom: 6px;
+    transition: color 0.3s ease;
+  }
+
+  .stat-card .stat-label {
+    font-size: 12px;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 500;
+  }
+
+  .stat-card.highlight .stat-value {
+    color: var(--accent);
+  }
+
+  /* Typing area */
+  .typing-area {
+    position: relative;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 24px;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    min-height: 180px;
+  }
+
+  .typing-area.focused {
+    border-color: rgba(232,168,73,0.4);
+    box-shadow: 0 0 40px rgba(232,168,73,0.05);
+  }
+
+  .typing-area.typing {
+    border-color: rgba(232,168,73,0.6);
+  }
+
+  .text-display {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 20px;
+    line-height: 1.9;
+    letter-spacing: 0.2px;
+    user-select: none;
+    position: relative;
+    word-break: break-word;
+  }
+
+  .char {
+    position: relative;
+    transition: color 0.1s ease;
+    border-radius: 2px;
+  }
+
+  .char.correct {
+    color: var(--correct);
+  }
+
+  .char.incorrect {
+    color: var(--incorrect);
+    background: rgba(232,84,84,0.1);
+    border-radius: 3px;
+  }
+
+  .char.current {
+    position: relative;
+  }
+
+  .char.current::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: 2px;
+    bottom: 2px;
+    width: 2.5px;
+    background: var(--cursor-color);
+    border-radius: 2px;
+    animation: cursorBlink 1s step-end infinite;
+  }
+
+  .typing-area.focused .char.current::before {
+    animation: cursorBlink 1s step-end infinite;
+  }
+
+  .typing-area:not(.focused) .char.current::before {
+    animation: none;
+    opacity: 0.5;
+  }
+
+  @keyframes cursorBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  .char.pending {
+    color: var(--fg-muted);
+  }
+
+  /* Hidden input */
+  .hidden-input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+
+  /* Click to focus overlay */
+  .focus-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(12,12,15,0.7);
+    backdrop-filter: blur(4px);
+    border-radius: 16px;
+    cursor: pointer;
+    z-index: 5;
+    transition: opacity 0.3s ease;
+  }
+
+  .focus-overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .focus-overlay span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    color: var(--fg-muted);
+    padding: 10px 20px;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    transition: color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .focus-overlay:hover span {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* Progress bar */
+  .progress-wrapper {
+    margin-bottom: 24px;
+  }
+
+  .progress-bar {
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-dim));
+    border-radius: 4px;
+    transition: width 0.15s ease;
+  }
+
+  /* Action buttons */
+  .actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.25s ease;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+    color: var(--bg);
+    box-shadow: 0 4px 16px rgba(232,168,73,0.2);
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 24px rgba(232,168,73,0.3);
+  }
+
+  .btn-primary:active {
+    transform: translateY(0);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--fg-muted);
+    border: 1px solid var(--border);
+  }
+
+  .btn-ghost:hover {
+    border-color: var(--fg-muted);
+    color: var(--fg);
+    transform: translateY(-1px);
+  }
+
+  .shortcut-hint {
+    font-size: 11px;
+    color: var(--fg-muted);
+    text-align: center;
+    margin-top: 16px;
+    font-weight: 300;
+  }
+
+  .shortcut-hint kbd {
+    display: inline-block;
+    padding: 2px 7px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    margin: 0 2px;
+  }
+
+  /* Results overlay */
+  .results-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(12,12,15,0.85);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+
+  .results-overlay.visible {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .results-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 48px 44px;
+    max-width: 520px;
+    width: 90%;
+    text-align: center;
+    transform: scale(0.9) translateY(20px);
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .results-overlay.visible .results-card {
+    transform: scale(1) translateY(0);
+  }
+
+  .results-card .result-title {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .results-card .result-subtitle {
+    color: var(--fg-muted);
+    font-size: 14px;
+    margin-bottom: 36px;
+    font-weight: 300;
+  }
+
+  .result-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin-bottom: 36px;
+  }
+
+  .result-stat {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 16px;
+  }
+
+  .result-stat .rs-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .result-stat .rs-label {
+    font-size: 12px;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 500;
+  }
+
+  .result-stat.gold .rs-value { color: var(--accent); }
+  .result-stat.green .rs-value { color: var(--correct); }
+  .result-stat.red .rs-value { color: var(--incorrect); }
+  .result-stat.white .rs-value { color: var(--fg); }
+
+  /* WPM rating badge */
+  .wpm-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 28px;
+  }
+
+  .wpm-badge.slow {
+    background: rgba(232,84,84,0.1);
+    color: var(--incorrect);
+    border: 1px solid rgba(232,84,84,0.2);
+  }
+  .wpm-badge.average {
+    background: rgba(232,168,73,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(232,168,73,0.2);
+  }
+  .wpm-badge.fast {
+    background: rgba(92,219,127,0.1);
+    color: var(--correct);
+    border: 1px solid rgba(92,219,127,0.2);
+  }
+  .wpm-badge.blazing {
+    background: linear-gradient(135deg, rgba(232,168,73,0.15), rgba(92,219,127,0.15));
+    color: var(--correct);
+    border: 1px solid rgba(92,219,127,0.3);
+  }
+
+  .result-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  /* Key visual feedback */
+  .key-feedback {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 50;
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+  }
+
+  .key-feedback.visible {
+    opacity: 1;
+  }
+
+  .key-pop {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    animation: keyPop 0.6s ease forwards;
+  }
+
+  .key-pop.correct-key {
+    background: rgba(92,219,127,0.15);
+    color: var(--correct);
+    border: 1px solid rgba(92,219,127,0.2);
+  }
+
+  .key-pop.incorrect-key {
+    background: rgba(232,84,84,0.15);
+    color: var(--incorrect);
+    border: 1px solid rgba(232,84,84,0.2);
+  }
+
+  @keyframes keyPop {
+    0% { transform: translateY(0) scale(1); opacity: 1; }
+    100% { transform: translateY(-20px) scale(0.8); opacity: 0; }
+  }
+
+  /* Toast notification */
+  .toast {
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    z-index: 200;
+    padding: 12px 20px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    color: var(--fg);
+    transform: translateX(120%);
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .toast.show {
+    transform: translateX(0);
+  }
+
+  .toast i {
+    color: var(--accent);
+  }
+
+  /* Live WPM chart */
+  .chart-container {
+    margin-top: 24px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    display: none;
+  }
+
+  .chart-container.visible {
+    display: block;
+  }
+
+  .chart-label {
+    font-size: 12px;
+    color: var(--fg-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 500;
+    margin-bottom: 12px;
+  }
+
+  .chart-canvas-wrapper {
+    width: 100%;
+    height: 100px;
+    position: relative;
+  }
+
+  .chart-canvas-wrapper canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Responsive */
+  @media (max-width: 640px) {
+    .container { padding: 24px 16px 40px; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat-card .stat-value { font-size: 24px; }
+    .text-display { font-size: 16px; line-height: 1.8; }
+    .typing-area { padding: 20px; }
+    .results-card { padding: 32px 24px; }
+    .result-stats { gap: 10px; }
+    .result-stat .rs-value { font-size: 28px; }
+    .settings-bar { gap: 6px; }
+    .mode-btn { padding: 6px 14px; font-size: 12px; }
+  }
+
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="grain"></div>
+
+<div class="container">
+  <header>
+    <div class="logo">
+      <div class="logo-icon"><i class="fas fa-keyboard"></i></div>
+      <span class="logo-text">TypeFlow</span>
+    </div>
+    <p>Measure your typing speed and accuracy in real time</p>
+  </header>
+
+  <!-- Settings -->
+  <div class="settings-bar">
+    <span class="label">Duration:</span>
+    <button class="mode-btn" data-time="15">15s</button>
+    <button class="mode-btn active" data-time="30">30s</button>
+    <button class="mode-btn" data-time="60">60s</button>
+    <button class="mode-btn" data-time="120">120s</button>
+  </div>
+
+  <!-- Live stats -->
+  <div class="stats-row">
+    <div class="stat-card highlight">
+      <div class="stat-value" id="liveWpm">0</div>
+      <div class="stat-label">WPM</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="liveAccuracy">100</div>
+      <div class="stat-label">Accuracy %</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="liveTime">30</div>
+      <div class="stat-label">Seconds</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="liveChars">0</div>
+      <div class="stat-label">Chars</div>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-wrapper">
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+  </div>
+
+  <!-- Typing area -->
+  <div class="typing-area" id="typingArea">
+    <div class="focus-overlay" id="focusOverlay">
+      <span><i class="fas fa-mouse-pointer"></i> Click here to start typing</span>
+    </div>
+    <div class="text-display" id="textDisplay"></div>
+    <input type="text" class="hidden-input" id="hiddenInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing input">
+  </div>
+
+  <!-- Live WPM chart -->
+  <div class="chart-container" id="chartContainer">
+    <div class="chart-label">WPM Over Time</div>
+    <div class="chart-canvas-wrapper">
+      <canvas id="wpmChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="actions">
+    <button class="btn btn-primary" id="restartBtn">
+      <i class="fas fa-redo-alt"></i> Restart
+    </button>
+    <button class="btn btn-ghost" id="newTextBtn">
+      <i class="fas fa-shuffle"></i> New Text
+    </button>
+  </div>
+
+  <div class="shortcut-hint">
+    Press <kbd>Tab</kbd> + <kbd>Enter</kbd> to restart quickly
+  </div>
+</div>
+
+<!-- Key feedback -->
+<div class="key-feedback" id="keyFeedback"></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><i class="fas fa-check-circle"></i><span id="toastText"></span></div>
+
+<!-- Results overlay -->
+<div class="results-overlay" id="resultsOverlay">
+  <div class="results-card">
+    <div class="result-title">Test Complete</div>
+    <div class="result-subtitle" id="resultSubtitle">Here are your results</div>
+    <div class="wpm-badge" id="wpmBadge"></div>
+    <div class="result-stats">
+      <div class="result-stat gold">
+        <div class="rs-value" id="resultWpm">0</div>
+        <div class="rs-label">Words / Min</div>
+      </div>
+      <div class="result-stat green">
+        <div class="rs-value" id="resultAccuracy">0%</div>
+        <div class="rs-label">Accuracy</div>
+      </div>
+      <div class="result-stat white">
+        <div class="rs-value" id="resultChars">0</div>
+        <div class="rs-label">Characters</div>
+      </div>
+      <div class="result-stat red">
+        <div class="rs-value" id="resultErrors">0</div>
+        <div class="rs-label">Errors</div>
+      </div>
+    </div>
+    <div class="result-actions">
+      <button class="btn btn-primary" id="resultRestartBtn">
+        <i class="fas fa-redo-alt"></i> Try Again
+      </button>
+      <button class="btn btn-ghost" id="resultNewTextBtn">
+        <i class="fas fa-shuffle"></i> New Text
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- Text passages pool ---
+  const passages = [
+    "The quick brown fox jumps over the lazy dog. This sentence contains every letter of the English alphabet at least once, making it a perfect pangram for typing practice and font demonstration purposes.",
+    "Programming is the art of telling a computer what to do through carefully crafted instructions. Every line of code is a command that translates human intention into machine execution, bridging the gap between thought and action.",
+    "Mountains rise majestically against the horizon, their snow-capped peaks catching the golden light of dawn. The valley below stretches endlessly, painted in shades of emerald and amber by the morning sun.",
+    "In the depths of the ocean, bioluminescent creatures drift through the darkness like living stars. Their gentle glow illuminates the surrounding water, creating an ethereal underwater galaxy that few humans will ever witness.",
+    "The architecture of ancient civilizations continues to inspire modern engineers. From the precise geometry of Egyptian pyramids to the graceful arches of Roman aqueducts, these structures demonstrate remarkable ingenuity and mathematical understanding.",
+    "Coffee flows through the morning routine of millions, a dark elixir that transforms grogginess into focus. The aroma alone is enough to signal the brain that it is time to wake up and face the challenges ahead.",
+    "Music has the extraordinary ability to transport us across time and space. A single melody can unlock forgotten memories, stir deep emotions, and connect people across cultures in ways that words alone cannot achieve.",
+    "The library stood as a cathedral of knowledge, its towering shelves reaching toward the vaulted ceiling. Each book was a portal to another world, another mind, another era waiting to be explored by curious readers.",
+    "Stars scattered across the night sky like diamonds on dark velvet. Astronomers estimate there are more stars in the observable universe than grains of sand on all the beaches of Earth combined, a truly staggering thought.",
+    "The old clockmaker adjusted his lenses and leaned over the delicate mechanism before him. Each tiny gear and spring had to be positioned with absolute precision, for even the smallest error would disrupt the rhythm of time itself.",
+    "Forests breathe life into the planet, converting carbon dioxide into oxygen through the quiet miracle of photosynthesis. Their root systems form vast underground networks that share nutrients and information between trees.",
+    "The train wound its way through the mountain pass, each turn revealing another breathtaking vista. Passengers pressed against the windows, cameras ready, as the landscape transformed from dense forest to open alpine meadow.",
+    "Typography is the craft of arranging type to make written language legible, readable, and appealing. It involves font selection, point size, line length, line spacing, and letter spacing, all working together to create visual harmony.",
+    "Rain tapped against the window in an irregular rhythm, each drop tracing a brief path down the glass before merging with others. The garden outside seemed to shimmer under the gray light, every leaf glistening with moisture.",
+    "The chef moved with practiced grace around the kitchen, each motion deliberate and efficient. Flames leaped from the pan as ingredients were added in precise sequence, transforming raw materials into something extraordinary."
+  ];
+
+  // --- State ---
+  let currentText = '';
+  let charIndex = 0;
+  let correctCount = 0;
+  let incorrectCount = 0;
+  let totalTyped = 0;
+  let testDuration = 30;
+  let timeRemaining = 30;
+  let timerInterval = null;
+  let isTestActive = false;
+  let isTestFinished = false;
+  let startTime = null;
+  let wpmHistory = [];
+  let isFocused = false;
+
+  // --- DOM elements ---
+  const textDisplay = document.getElementById('textDisplay');
+  const hiddenInput = document.getElementById('hiddenInput');
+  const typingArea = document.getElementById('typingArea');
+  const focusOverlay = document.getElementById('focusOverlay');
+  const liveWpm = document.getElementById('liveWpm');
+  const liveAccuracy = document.getElementById('liveAccuracy');
+  const liveTime = document.getElementById('liveTime');
+  const liveChars = document.getElementById('liveChars');
+  const progressFill = document.getElementById('progressFill');
+  const keyFeedback = document.getElementById('keyFeedback');
+  const chartContainer = document.getElementById('chartContainer');
+  const wpmChart = document.getElementById('wpmChart');
+  const resultsOverlay = document.getElementById('resultsOverlay');
+  const toast = document.getElementById('toast');
+  const toastText = document.getElementById('toastText');
+
+  // --- Initialize ---
+  function init() {
+    stopTest();
+    charIndex = 0;
+    correctCount = 0;
+    incorrectCount = 0;
+    totalTyped = 0;
+    timeRemaining = testDuration;
+    wpmHistory = [];
+    isTestFinished = false;
+
+    liveWpm.textContent = '0';
+    liveAccuracy.textContent = '100';
+    liveTime.textContent = testDuration;
+    liveChars.textContent = '0';
+    progressFill.style.width = '0%';
+    chartContainer.classList.remove('visible');
+    resultsOverlay.classList.remove('visible');
+
+    renderText();
+    hiddenInput.value = '';
+    updateFocusState(false);
+  }
+
+  // --- Build a long enough text from passages ---
+  function buildText() {
+    let combined = '';
+    const shuffled = [...passages].sort(() => Math.random() - 0.5);
+    for (const p of shuffled) {
+      combined += p + ' ';
+      if (combined.length > 600) break;
+    }
+    return combined.trim();
+  }
+
+  function renderText() {
+    currentText = buildText();
+    textDisplay.innerHTML = '';
+    for (let i = 0; i < currentText.length; i++) {
+      const span = document.createElement('span');
+      span.classList.add('char');
+      if (i === 0) span.classList.add('current');
+      else span.classList.add('pending');
+      span.textContent = currentText[i];
+      textDisplay.appendChild(span);
+    }
+  }
+
+  // --- Focus management ---
+  function updateFocusState(focused) {
+    isFocused = focused;
+    typingArea.classList.toggle('focused', focused);
+    focusOverlay.classList.toggle('hidden', focused);
+  }
+
+  typingArea.addEventListener('click', () => {
+    hiddenInput.focus();
+  });
+
+  hiddenInput.addEventListener('focus', () => updateFocusState(true));
+  hiddenInput.addEventListener('blur', () => {
+    if (!isTestFinished) updateFocusState(false);
+  });
+
+  // --- Input handling ---
+  hiddenInput.addEventListener('input', (e) => {
+    if (isTestFinished) return;
+
+    const inputValue = hiddenInput.value;
+    // We only care about the last character typed
+    if (inputValue.length === 0) return;
+
+    const lastChar = inputValue[inputValue.length - 1];
+    hiddenInput.value = '';
+
+    // Start test on first key
+    if (!isTestActive) {
+      startTest();
+    }
+
+    if (charIndex >= currentText.length) return;
+
+    const chars = textDisplay.querySelectorAll('.char');
+    const currentCharEl = chars[charIndex];
+    const expected = currentText[charIndex];
+    totalTyped++;
+
+    if (lastChar === expected) {
+      currentCharEl.classList.remove('current', 'pending');
+      currentCharEl.classList.add('correct');
+      correctCount++;
+      showKeyFeedback(lastChar, true);
+    } else {
+      currentCharEl.classList.remove('current', 'pending');
+      currentCharEl.classList.add('incorrect');
+      incorrectCount++;
+      showKeyFeedback(lastChar, false);
+    }
+
+    charIndex++;
+    liveChars.textContent = totalTyped;
+    updateAccuracy();
+    updateProgress();
+
+    // Move cursor to next character
+    if (charIndex < currentText.length) {
+      chars[charIndex].classList.remove('pending');
+      chars[charIndex].classList.add('current');
+    }
+
+    // Auto-scroll to keep cursor visible
+    if (charIndex < currentText.length) {
+      const currentEl = chars[charIndex];
+      const areaRect = typingArea.getBoundingClientRect();
+      const elRect = currentEl.getBoundingClientRect();
+      if (elRect.bottom > areaRect.bottom - 20) {
+        typingArea.scrollTop += elRect.bottom - areaRect.bottom + 40;
+      }
+    }
+
+    // Check if typed enough (reached end)
+    if (charIndex >= currentText.length) {
+      finishTest();
+    }
+  });
+
+  // Handle backspace
+  hiddenInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Backspace' && charIndex > 0 && isTestActive && !isTestFinished) {
+      e.preventDefault();
+      charIndex--;
+      const chars = textDisplay.querySelectorAll('.char');
+      const prevCharEl = chars[charIndex];
+
+      // Undo stats
+      if (prevCharEl.classList.contains('correct')) {
+        correctCount--;
+      } else if (prevCharEl.classList.contains('incorrect')) {
+        incorrectCount--;
+      }
+      totalTyped--;
+
+      prevCharEl.classList.remove('correct', 'incorrect');
+      prevCharEl.classList.add('current');
+
+      // Remove current from next char
+      if (charIndex + 1 < currentText.length) {
+        chars[charIndex + 1].classList.remove('current');
+        chars[charIndex + 1].classList.add('pending');
+      }
+
+      liveChars.textContent = totalTyped;
+      updateAccuracy();
+      updateProgress();
+    }
+
+    // Tab + Enter to restart
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      hiddenInput.dataset.tabPressed = 'true';
+      setTimeout(() => { hiddenInput.dataset.tabPressed = 'false'; }, 1000);
+    }
+    if (e.key === 'Enter' && hiddenInput.dataset.tabPressed === 'true') {
+      e.preventDefault();
+      hiddenInput.dataset.tabPressed = 'false';
+      init();
+      showToast('Test restarted');
+      setTimeout(() => hiddenInput.focus(), 50);
+    }
+  });
+
+  // --- Timer ---
+  function startTest() {
+    isTestActive = true;
+    startTime = Date.now();
+    typingArea.classList.add('typing');
+    chartContainer.classList.add('visible');
+
+    timerInterval = setInterval(() => {
+      const elapsed = (Date.now() - startTime) / 1000;
+      timeRemaining = Math.max(0, testDuration - elapsed);
+      liveTime.textContent = Math.ceil(timeRemaining);
+
+      // Update WPM every second
+      const minutes = elapsed / 60;
+      const wpm = minutes > 0 ? Math.round((correctCount / 5) / minutes) : 0;
+      liveWpm.textContent = wpm;
+
+      // Record WPM history
+      const second = Math.floor(elapsed);
+      if (wpmHistory.length === 0 || wpmHistory[wpmHistory.length - 1].second !== second) {
+        wpmHistory.push({ second, wpm });
+        drawChart();
+      }
+
+      if (timeRemaining <= 0) {
+        finishTest();
+      }
+    }, 100);
+  }
+
+  function stopTest() {
+    isTestActive = false;
+    typingArea.classList.remove('typing');
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  function finishTest() {
+    stopTest();
+    isTestFinished = true;
+
+    const elapsed = (Date.now() - startTime) / 1000;
+    const minutes = elapsed / 60;
+    const wpm = minutes > 0 ? Math.round((correctCount / 5) / minutes) : 0;
+    const accuracy = totalTyped > 0 ? Math.round((correctCount / totalTyped) * 100) : 100;
+
+    // Final WPM push
+    wpmHistory.push({ second: Math.floor(elapsed), wpm });
+    drawChart();
+
+    // Show results
+    showResults(wpm, accuracy);
+  }
+
+  // --- Calculations ---
+  function updateAccuracy() {
+    const acc = totalTyped > 0 ? Math.round((correctCount / totalTyped) * 100) : 100;
+    liveAccuracy.textContent = acc;
+  }
+
+  function updateProgress() {
+    const pct = Math.min(100, (charIndex / currentText.length) * 100);
+    progressFill.style.width = pct + '%';
+  }
+
+  // --- Results ---
+  function showResults(wpm, accuracy) {
+    document.getElementById('resultWpm').textContent = wpm;
+    document.getElementById('resultAccuracy').textContent = accuracy + '%';
+    document.getElementById('resultChars').textContent = totalTyped;
+    document.getElementById('resultErrors').textContent = incorrectCount;
+
+    // WPM badge
+    const badge = document.getElementById('wpmBadge');
+    let badgeClass = 'slow';
+    let badgeText = 'Keep Practicing';
+    let badgeIcon = 'fa-seedling';
+
+    if (wpm >= 100) {
+      badgeClass = 'blazing';
+      badgeText = 'Blazing Fast';
+      badgeIcon = 'fa-fire';
+    } else if (wpm >= 70) {
+      badgeClass = 'fast';
+      badgeText = 'Impressive Speed';
+      badgeIcon = 'fa-bolt';
+    } else if (wpm >= 40) {
+      badgeClass = 'average';
+      badgeText = 'Solid Typing';
+      badgeIcon = 'fa-thumbs-up';
+    }
+
+    badge.className = 'wpm-badge ' + badgeClass;
+    badge.innerHTML = `<i class="fas ${badgeIcon}"></i> ${badgeText}`;
+
+    const subtitle = document.getElementById('resultSubtitle');
+    if (accuracy === 100) {
+      subtitle.textContent = 'Perfect accuracy — not a single mistake!';
+    } else if (accuracy >= 95) {
+      subtitle.textContent = 'Excellent accuracy with great speed.';
+    } else {
+      subtitle.textContent = 'Focus on accuracy first, speed will follow.';
+    }
+
+    resultsOverlay.classList.add('visible');
+  }
+
+  // --- Chart drawing ---
+  function drawChart() {
+    const canvas = wpmChart;
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.parentElement.getBoundingClientRect();
+
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+
+    const w = rect.width;
+    const h = rect.height;
+    const padding = { top: 10, right: 10, bottom: 20, left: 40 };
+    const chartW = w - padding.left - padding.right;
+    const chartH = h - padding.top - padding.bottom;
+
+    ctx.clearRect(0, 0, w, h);
+
+    if (wpmHistory.length < 2) return;
+
+    const maxWpm = Math.max(10, ...wpmHistory.map(d => d.wpm)) * 1.2;
+    const maxSecond = Math.max(1, wpmHistory[wpmHistory.length - 1].second);
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(42, 42, 53, 0.8)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = padding.top + (chartH / 4) * i;
+      ctx.beginPath();
+      ctx.moveTo(padding.left, y);
+      ctx.lineTo(w - padding.right, y);
+      ctx.stroke();
+
+      // Y-axis labels
+      const val = Math.round(maxWpm - (maxWpm / 4) * i);
+      ctx.fillStyle = '#6b6a74';
+      ctx.font = '10px JetBrains Mono';
+      ctx.textAlign = 'right';
+      ctx.fillText(val, padding.left - 6, y + 3);
+    }
+
+    // Build path
+    const points = wpmHistory.map(d => ({
+      x: padding.left + (d.second / maxSecond) * chartW,
+      y: padding.top + chartH - (d.wpm / maxWpm) * chartH
+    }));
+
+    // Gradient fill
+    const gradient = ctx.createLinearGradient(0, padding.top, 0, padding.top + chartH);
+    gradient.addColorStop(0, 'rgba(232, 168, 73, 0.2)');
+    gradient.addColorStop(1, 'rgba(232, 168, 73, 0.0)');
+
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, padding.top + chartH);
+    for (let i = 0; i < points.length; i++) {
+      if (i === 0) {
+        ctx.lineTo(points[i].x, points[i].y);
+      } else {
+        const cpx = (points[i - 1].x + points[i].x) / 2;
+        ctx.bezierCurveTo(cpx, points[i - 1].y, cpx, points[i].y, points[i].x, points[i].y);
+      }
+    }
+    ctx.lineTo(points[points.length - 1].x, padding.top + chartH);
+    ctx.closePath();
+    ctx.fillStyle = gradient;
+    ctx.fill();
+
+    // Line
+    ctx.beginPath();
+    for (let i = 0; i < points.length; i++) {
+      if (i === 0) {
+        ctx.moveTo(points[i].x, points[i].y);
+      } else {
+        const cpx = (points[i - 1].x + points[i].x) / 2;
+        ctx.bezierCurveTo(cpx, points[i - 1].y, cpx, points[i].y, points[i].x, points[i].y);
+      }
+    }
+    ctx.strokeStyle = '#e8a849';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // End dot
+    const last = points[points.length - 1];
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#e8a849';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, 7, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(232, 168, 73, 0.3)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // --- Key feedback ---
+  function showKeyFeedback(char, isCorrect) {
+    const el = document.createElement('span');
+    el.classList.add('key-pop');
+    el.classList.add(isCorrect ? 'correct-key' : 'incorrect-key');
+    el.textContent = char === ' ' ? '␣' : char;
+    keyFeedback.appendChild(el);
+
+    // Keep only last 5
+    while (keyFeedback.children.length > 5) {
+      keyFeedback.removeChild(keyFeedback.firstChild);
+    }
+
+    setTimeout(() => {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }, 600);
+  }
+
+  // --- Toast ---
+  function showToast(msg) {
+    toastText.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2000);
+  }
+
+  // --- Mode buttons (duration) ---
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      testDuration = parseInt(btn.dataset.time);
+      init();
+      showToast(`Duration set to ${testDuration}s`);
+      setTimeout(() => hiddenInput.focus(), 50);
+    });
+  });
+
+  // --- Action buttons ---
+  document.getElementById('restartBtn').addEventListener('click', () => {
+    init();
+    showToast('Test restarted');
+    setTimeout(() => hiddenInput.focus(), 50);
+  });
+
+  document.getElementById('newTextBtn').addEventListener('click', () => {
+    init();
+    showToast('New text loaded');
+    setTimeout(() => hiddenInput.focus(), 50);
+  });
+
+  document.getElementById('resultRestartBtn').addEventListener('click', () => {
+    resultsOverlay.classList.remove('visible');
+    init();
+    setTimeout(() => hiddenInput.focus(), 50);
+  });
+
+  document.getElementById('resultNewTextBtn').addEventListener('click', () => {
+    resultsOverlay.classList.remove('visible');
+    init();
+    showToast('New text loaded');
+    setTimeout(() => hiddenInput.focus(), 50);
+  });
+
+  // --- Close results on overlay click ---
+  resultsOverlay.addEventListener('click', (e) => {
+    if (e.target === resultsOverlay) {
+      resultsOverlay.classList.remove('visible');
+      setTimeout(() => hiddenInput.focus(), 50);
+    }
+  });
+
+  // --- Escape to close results ---
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && resultsOverlay.classList.contains('visible')) {
+      resultsOverlay.classList.remove('visible');
+      setTimeout(() => hiddenInput.focus(), 50);
+    }
+  });
+
+  // --- Resize chart ---
+  window.addEventListener('resize', () => {
+    if (wpmHistory.length > 1) drawChart();
+  });
+
+  // --- Start ---
+  init();
+</script>
+</body>
+</html>
